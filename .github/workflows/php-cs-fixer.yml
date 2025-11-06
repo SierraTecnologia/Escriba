@@ -1,23 +1,46 @@
-name: Check & fix styling
+name: Code Style (PHP-CS-Fixer)
 
-on: [push]
+on:
+  push:
+    branches: [ master, main, develop ]
+    paths:
+      - '**.php'
+      - '.php_cs'
+      - '.php-cs-fixer.php'
 
 jobs:
   php-cs-fixer:
+    name: PHP-CS-Fixer
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.2
+          extensions: mbstring, xml, ctype, iconv
+          coverage: none
+          tools: php-cs-fixer:3.x
 
       - name: Run PHP CS Fixer
-        uses: docker://oskarstark/php-cs-fixer-ga
-        with:
-          args: --config=.php_cs.dist --allow-risky=yes
+        run: |
+          composer global require friendsofphp/php-cs-fixer:^3.0
+          php-cs-fixer fix --config=.php_cs --allow-risky=yes --diff --dry-run
 
       - name: Commit changes
-        uses: stefanzweifel/git-auto-commit-action@v4
+        if: failure()
+        run: |
+          php-cs-fixer fix --config=.php_cs --allow-risky=yes
+
+      - name: Auto commit fixes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        if: failure()
         with:
-          commit_message: Fix styling
+          commit_message: "style: Apply PHP CS Fixer fixes"
+          branch: ${{ github.head_ref }}
